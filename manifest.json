@@ -1,0 +1,13 @@
+{
+  "name": "Yıldız Tohumunun İzinde — Fındık'ın Büyük Yolculuğu",
+  "short_name": "Fındık Kitabı",
+  "description": "Sesli ve etkileşimli dijital çocuk hikâye kitabı",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#171021",
+  "theme_color": "#ffcf6e",
+  "icons": [
+    { "src": "assets/pages/page-01.jpg", "sizes": "any", "type": "image/jpeg", "purpose": "any maskable" }
+  ]
+}

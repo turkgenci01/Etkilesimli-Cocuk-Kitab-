@@ -530,19 +530,25 @@ S.loadVolumes();
 el("volMusic").value = Math.round(S.volumes.music * 100);
 el("volSfx").value = Math.round(S.volumes.sfx * 100);
 
+/* Açılış ekranında ses ikonu her zaman görünür — kullanıcı tıklayabilsin */
 function showMusicStart() { el("btnMusicStart").classList.remove("hidden"); }
 function hideMusicStart() { el("btnMusicStart").classList.add("hidden"); }
+showMusicStart(); // baştan görünür
 
-/* Vercel/HTTPS'de autoplay yasak: AudioContext sadece kullanıcı jestinde açılır.
-   Açılış ekranına dokunulduğunda müziği başlat; engellenirse buton göster. */
-const armIntroOnce = () => {
-  if (state.started) return;
-  S.init();                             // jeste içinde: tarayıcı izin verir
-  hideMusicStart();
-  if (!S.intro) S.introStart();
-};
-el("startOverlay").addEventListener("pointerdown", armIntroOnce, { once: true });
-el("startOverlay").addEventListener("click", armIntroOnce, { once: true });
+/* Sayfa açılır açılmaz autoplay dene; başarısız olursa ikon zaten görünür */
+(function tryAutoplay() {
+  const a = new Audio("./sounds/giris.mp3");
+  a.volume = 0.001;
+  const p = a.play();
+  if (p && p.then) {
+    p.then(() => {
+      a.pause();
+      /* tarayıcı izin verdi: gerçek müziği başlat */
+      S.init();
+      if (!S.intro) S.introStart();
+    }).catch(() => { /* engellendi: ikon görünür, kullanıcı tıklar */ });
+  }
+})();
 
 el("btnMusicStart").addEventListener("click", () => {
   hideMusicStart();
@@ -550,14 +556,20 @@ el("btnMusicStart").addEventListener("click", () => {
   if (!S.intro) S.introStart();
 });
 
+/* açılış ekranına herhangi bir dokunuş da müziği başlatır */
+el("startOverlay").addEventListener("pointerdown", () => {
+  if (state.started || S.intro) return;
+  S.init(); if (!S.intro) S.introStart();
+}, { once: true });
+
 el("btnStart").addEventListener("click", () => {
-  S.init();                              // AudioContext'i kullanıcı jesti içinde aç
+  S.init();
   state.started = true;
   hideMusicStart();
   S.introStop();
   el("startOverlay").classList.add("hidden");
   S.fanfare();
-  S.setMusic(state.page);               // hemen, gecikmesiz
+  S.setMusic(state.page);
 });
 
 /* ---- gezinme ---- */
@@ -568,6 +580,10 @@ document.addEventListener("keydown", e => {
   else if (e.key === "ArrowLeft") go(state.page - 1);
   else if (e.key === "f" || e.key === "F") toggleFullscreen();
   else if (e.key === "m" || e.key === "M") toggleMute();
+  else if (e.key === "?") {
+    el("shortcutBox").classList.toggle("hidden");
+    el("questionBox").classList.add("hidden");
+  }
 });
 
 /* ---- tam ekran ---- */
@@ -583,8 +599,8 @@ el("btnFullscreen").addEventListener("click", () => { S.click(); toggleFullscree
 
 /* ---- ses: mute + müzik/efekt dengesi ---- */
 function setMuteIcon() {
-  el("btnMute").querySelector("use")
-    .setAttribute("href", S.muted ? "#i-mute" : "#i-vol");
+  const use = el("btnMute").querySelector("use");
+  if (use) use.setAttribute("href", S.muted ? "#i-mute" : "#i-vol");
 }
 function toggleMute() {
   S.setMuted(!S.muted);
@@ -610,6 +626,10 @@ el("btnQuestion").addEventListener("click", () => {
 el("btnCloseQuestion").addEventListener("click", () => {
   S.click();
   el("questionBox").classList.add("hidden");
+});
+el("btnCloseShortcut").addEventListener("click", () => {
+  S.click();
+  el("shortcutBox").classList.add("hidden");
 });
 
 /* ---- öğretmen: hızlı sayfa geçişi ---- */
@@ -970,8 +990,6 @@ el("btnClearSign").addEventListener("click", () => {
   stamps = []; sign.last = null; drawSign(); S.click();
 });
 el("btnSaveSign").addEventListener("click", () => {
-  /* tam sayfa hatıra posteri: arka plan + izler + sınıf/tarih.
-     Araç çubuğu ve butonlar çizilmediği için çıktıda görünmez. */
   const img = signPosterImg;
   const W = (img.naturalWidth && img.complete) ? img.naturalWidth : 1920;
   const H = (img.naturalHeight && img.complete) ? img.naturalHeight : 1080;
@@ -980,9 +998,25 @@ el("btnSaveSign").addEventListener("click", () => {
   const c = out.getContext("2d");
   c.fillStyle = "#fffaf0"; c.fillRect(0, 0, W, H);
   if (img.complete && img.naturalWidth) c.drawImage(img, 0, 0, W, H);
-  /* imza tuvalinin sayfadaki yeri (CSS oranlarıyla aynı) */
+  const dpr = window.devicePixelRatio || 1;
   const rect = { x: W * .06, y: H * .16, w: W * .88, h: H * .58 };
-  c.drawImage(signCanvas, rect.x, rect.y, rect.w, rect.h);
+  /* imza tuvalini gerçek boyutuna ölçekleyerek çiz */
+  c.drawImage(signCanvas, 0, 0, signCanvas.width, signCanvas.height,
+              rect.x, rect.y, rect.w, rect.h);
+  /* sınıf adı + tarih */
+  const meta = signMetaText();
+  if (meta) {
+    const fs = Math.round(W * 0.028);
+    c.save();
+    c.font = `700 ${fs}px "Segoe UI", system-ui, sans-serif`;
+    c.textAlign = "center"; c.textBaseline = "top";
+    c.lineWidth = Math.max(3, fs * 0.14);
+    c.strokeStyle = "rgba(46,28,6,.85)";
+    c.strokeText(meta, W / 2, rect.y + fs * 0.3);
+    c.fillStyle = "rgba(255,248,235,.96)";
+    c.fillText(meta, W / 2, rect.y + fs * 0.3);
+    c.restore();
+  }
   const a = document.createElement("a");
   a.download = "finduk-hatira-posteri.png";
   a.href = out.toDataURL("image/png");
