@@ -533,20 +533,22 @@ el("volSfx").value = Math.round(S.volumes.sfx * 100);
 function showMusicStart() { el("btnMusicStart").classList.remove("hidden"); }
 function hideMusicStart() { el("btnMusicStart").classList.add("hidden"); }
 
-/* autoplay izinliyse hemen çal; değilse köşedeki buton çıkar */
-setTimeout(() => S.introStart(), 350);
-
-el("btnMusicStart").addEventListener("click", () => {
-  hideMusicStart();
-  S.introStart();
-});
-
+/* Vercel/HTTPS'de autoplay yasak: AudioContext sadece kullanıcı jestinde açılır.
+   Açılış ekranına dokunulduğunda müziği başlat; engellenirse buton göster. */
 const armIntroOnce = () => {
   if (state.started) return;
+  S.init();                             // jeste içinde: tarayıcı izin verir
   hideMusicStart();
   if (!S.intro) S.introStart();
 };
-el("startOverlay").addEventListener("pointerdown", armIntroOnce);
+el("startOverlay").addEventListener("pointerdown", armIntroOnce, { once: true });
+el("startOverlay").addEventListener("click", armIntroOnce, { once: true });
+
+el("btnMusicStart").addEventListener("click", () => {
+  hideMusicStart();
+  S.init();
+  if (!S.intro) S.introStart();
+});
 
 el("btnStart").addEventListener("click", () => {
   S.init();                              // AudioContext'i kullanıcı jesti içinde aç
